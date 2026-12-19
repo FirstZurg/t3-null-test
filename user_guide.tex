@@ -1,0 +1,165 @@
+% SciPost LaTeX template
+% Version 2021-08
+% Submissions to SciPost Journals should make use of this template.
+% INSTRUCTIONS: simply look for the `TODO:' tokens and adapt your file.
+% Class declaration format: \documentclass[submission, {DOI label of journal}]{SciPost}
+% where the DOI label of the journal should be one of:
+% Phys          (for SciPost Physics)
+% PhysCodeb     (for SciPost Physics Codebases)
+\documentclass[submission, PhysCodeb]{SciPost}
+
+% Prevent all line breaks in inline equations.
+\binoppenalty=10000
+\relpenalty=10000
+
+\hypersetup{
+    colorlinks,
+    linkcolor={red!50!black},
+    citecolor={blue!50!black},
+    urlcolor={blue!80!black}
+}
+
+\usepackage[bitstream-charter]{mathdesign}
+
+% Fix \cal and \mathcal characters look (so it's not the same as \mathscr)
+\DeclareSymbolFont{usualmathcal}{OMS}{cmsy}{m}{n}
+\DeclareSymbolFontAlphabet{\mathcal}{usualmathcal}
+
+\begin{document}
+
+% TODO: write your article's title here.
+% The article title is centered, Large boldface, and should fit in two lines
+% TODO: write the author list here. Use first name (+ other initials) + surname format.
+% Separate subsequent authors by a comma, omit comma and use "and" for the last author.
+% Mark the corresponding author with a superscript star.
+\begin{center}
+{\Large\bfseries T3 Null Test Simulation: Frame-Compensation Current Suppression in Rotated-Frame Geometrodynamics}\\
+\vspace{0.5cm}
+Evgeniy A. Tarasenko\textsuperscript{1$\star$}
+\end{center}
+
+% TODO: write all affiliations here.
+% Format: institute, city, country
+\begin{center}
+{\bf 1} Independent Researcher, Chita, Russia
+\end{center}
+
+% TODO: provide email address of corresponding author
+\begin{center}
+${}^\star$ {\small \sf tarasenko8528@gmail.com}
+\end{center}
+
+\today
+
+% For convenience during refereeing (optional),
+% you can turn on line numbers by uncommenting the next line:
+%\linenumbers
+% You should run LaTeX twice in order for the line numbers to appear.
+
+\section*{Abstract}
+% The abstract is in boldface, and should fit in 8 lines.
+% It should be written in a clear and accessible style, emphasizing the context,
+% the problem(s) studied, the methods used, the results obtained, the conclusions
+% reached, and the outlook.
+We present a Python simulation of the T3 null test for the frame-compensation channel (Channel III) in the rotated-frame geometrodynamics model on $\mathcal{M}_4 = S^3 \times S^1_{R_{\rm comp}}$. The code computes the current-suppression factor $K(\Delta\varphi) \equiv I_{\rm on}/I_{\rm off}$ as a function of the controlled phase detuning $\Delta\varphi$, using the Lorentzian profile derived from the three-parameter matching condition. At the nominal hardware jitter $\delta\varphi_{\rm err} = \Delta A/A = \varepsilon_{\rm match} = 10^{-3}$, the simulation yields $K(0) \approx 577$ ($55.2\ {\rm dB}$) with full width at half maximum $\approx 6.0\ {\rm mrad}$. The code includes a model of parasitic electromagnetic crosstalk and provides quantitative diagnostics to distinguish the signal (a narrow symmetric peak at $\Delta\varphi = 0$) from the background (a smooth, monotonic response). Unit tests verify the peak value, symmetry, zero derivative at the origin, and the FWHM. The package is intended as a reproducible tool for designing and interpreting the T3 tabletop experiment.
+
+\section{Introduction}
+% The bulk of the paper should be clearly divided into sections with short descriptive titles,
+% including an introduction and a conclusion.
+
+The T3 protocol is a tabletop null test for the frame-compensation channel (Channel III) of the rotated-frame geometrodynamics model on $\mathcal{M}_4 = S^3 \times S^1_{R_{\rm comp}}$ \cite{TarasenkoFrame2026}. In this protocol, a receiving loop is placed inside a solid copper shield (attenuation $\gtrsim 10^{40}$ at $50\ {\rm MHz}$), and a counter-phase frame modulation is tuned to cancel the induced electromotive force. The residual current is governed by the matching condition between the induced vector potential and the frame contribution \cite{TarasenkoEM2026}.
+
+The central observable is the current-suppression factor
+\begin{equation}
+K(\Delta\varphi) \equiv \frac{I_{\rm on}}{I_{\rm off}(\Delta\varphi)},
+\end{equation}
+where $\Delta\varphi$ is the controlled phase detuning relative to the compensation point. Near $\Delta\varphi = 0$, the suppression follows a Lorentzian profile determined by three hardware parameters: the phase jitter of the digital synthesizer $\delta\varphi_{\rm err}$, the relative amplitude mismatch $\Delta A/A$, and the frame-coupling mismatch $\varepsilon_{\rm match}$.
+
+This user guide describes a Python package that simulates $K(\Delta\varphi)$, compares the expected signal with a model of parasitic electromagnetic crosstalk, and provides quantitative diagnostics for the T3 experiment. The package is hosted at \url{https://github.com/FirstZurg/t3-null-test}.
+
+\section{Code description}
+\label{sec:code}
+
+The package consists of a single module \texttt{t3\_simulation.py} with the following public functions:
+
+\begin{itemize}
+\item \texttt{K\_signal(dphi, dphi\_err, delta\_A, eps\_match)}: returns the suppression factor $K(\Delta\varphi)$ for a given detuning and hardware parameters.
+\item \texttt{I\_off\_norm(dphi, **kwargs)}: returns the normalized residual current $I_{\rm off}/I_{\rm on} = 1/K$, which has a minimum at $\Delta\varphi = 0$.
+\item \texttt{K\_crosstalk(dphi, amp, width)}: returns a smooth model of parasitic electromagnetic crosstalk, used as a null-hypothesis background.
+\item \texttt{null\_test\_report()}: prints a quantitative summary of $K(0)$, the FWHM, the symmetry check, and the derivative at the origin.
+\item \texttt{plot\_comparison(filename)}: generates a two-panel figure showing $K(\Delta\varphi)$ (peak) and $I_{\rm off}/I_{\rm on}$ (dip), with the crosstalk model overlaid.
+\end{itemize}
+
+The core relation implemented in \texttt{K\_signal} is
+\begin{equation}
+K(\Delta\varphi) = \frac{1}{\sqrt{\Delta\varphi^2 + \delta\varphi_{\rm err}^2 + (\Delta A/A)^2 + \varepsilon_{\rm match}^2}},
+\label{eq:K}
+\end{equation}
+which follows from the three-parameter matching condition of the T3 protocol \cite{TarasenkoEM2026}. The default parameters are $\delta\varphi_{\rm err} = \Delta A/A = \varepsilon_{\rm match} = 10^{-3}$.
+
+\section{Validation}
+\label{sec:validation}
+
+The package includes a \texttt{pytest} suite (\texttt{test\_t3.py}) that verifies the following properties:
+
+\begin{itemize}
+\item $K(0) = 1/\sqrt{3 \times 10^{-6}} \approx 577.4$, corresponding to $55.2\ {\rm dB}$.
+\item Symmetry: $K(\Delta\varphi) = K(-\Delta\varphi)$ for all tested detunings.
+\item Zero derivative at the origin: $\mathrm{d}K/\mathrm{d}\varphi|_{\varphi=0} = 0$.
+\item Full width at half maximum: ${\rm FWHM} = 2\sqrt{3}\sqrt{\delta\varphi_{\rm err}^2 + (\Delta A/A)^2 + \varepsilon_{\rm match}^2} \approx 6.00\ {\rm mrad}$.
+\item Asymptotic decay: $K(\pm\infty) \to 0$.
+\item The normalized residual current $I_{\rm off}/I_{\rm on}$ has a minimum at $\Delta\varphi = 0$.
+\end{itemize}
+
+All tests pass with the default parameters. The numerical FWHM agrees with the analytic expression to within $10^{-5}$.
+
+\section{Example: signal versus crosstalk}
+\label{sec:example}
+
+The key diagnostic of Channel III is the \emph{shape} of $K(\Delta\varphi)$. The signal is a narrow, symmetric peak at $\Delta\varphi = 0$ with width $\approx 6\ {\rm mrad}$. Parasitic electromagnetic crosstalk, by contrast, produces a smooth, monotonic response on the scale of $\sim 0.5\ {\rm rad}$.
+
+The script \texttt{plot\_comparison()} generates Figure~\ref{fig:comparison}, which shows both panels. The left panel displays $K(\Delta\varphi)$ (signal) and the crosstalk model. The right panel displays the normalized residual current $I_{\rm off}/I_{\rm on}$, which has a dip at $\Delta\varphi = 0$.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.95\textwidth]{T3_K_vs_dphi (3).png}
+\caption{Left: current-suppression factor $K(\Delta\varphi)$ for the Channel III signal (solid blue) and a model of parasitic crosstalk (dashed red). Right: normalized residual current $I_{\rm off}/I_{\rm on} = 1/K$, which has a minimum at $\Delta\varphi = 0$. The green dashed line marks the peak value $K_{\max} \approx 577$ ($55.2\ {\rm dB}$).}
+\label{fig:comparison}
+\end{figure}
+
+If the measured curve lacks the narrow peak at $\Delta\varphi = 0$, Channel III is excluded. If the peak is present but the width differs from $\approx 6\ {\rm mrad}$, this indicates that one of the hardware parameters ($\delta\varphi_{\rm err}$, $\Delta A/A$, or $\varepsilon_{\rm match}$) deviates from its nominal value.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have presented a Python package for simulating the T3 null test of the frame-compensation channel in rotated-frame geometrodynamics. The code computes the current-suppression factor $K(\Delta\varphi)$, models parasitic crosstalk, and provides unit tests that verify the peak value, symmetry, FWHM, and asymptotic behavior. The package is intended as a reproducible tool for designing and interpreting the T3 tabletop experiment. Future work may extend the simulation to include finite-temperature effects, frequency-dependent crosstalk, and realistic noise models.
+
+\section*{Acknowledgements}
+The author thanks colleagues for discussions on the T3 protocol and on the rotated-frame geometrodynamics model.
+
+\paragraph{Author contributions}
+E.A.T. conceived the study, wrote the simulation code, and wrote the manuscript.
+
+\paragraph{Funding information}
+Not applicable. The author received no financial support for this work.
+
+\paragraph{Competing interests}
+The author declares no competing financial or non-financial interests.
+
+\paragraph{Data availability}
+The code and data that support the findings of this study are openly available in the GitHub repository at \url{https://github.com/FirstZurg/t3-null-test}.
+
+\begin{thebibliography}{99}
+
+\bibitem{TarasenkoFrame2026}
+E. A. Tarasenko, \textit{Local Hyperbolic Frame Rotation on the Manifold $\mathcal{M}_4 = S^3 \times S^1_{R_{\rm comp}}$: Decoupling the Kinematic Frame Dipole and Metric Light Anisotropy}, preprint (2026).
+
+\bibitem{TarasenkoEM2026}
+E. A. Tarasenko, \textit{Induced Magnetism of a Resting Charge, SQUID Magnetometry, and Cosmological Magnetogenesis in Rotated-Frame Electrodynamics on $\mathcal{M}_4 = S^3 \times S^1_{R_{\rm comp}}$}, preprint (2026).
+
+\bibitem{TarasenkoCodebases2026}
+E. A. Tarasenko, \textit{t3-null-test: Python simulation of the T3 null test}, GitHub repository (2026), \url{https://github.com/FirstZurg/t3-null-test}.
+
+\end{thebibliography}
+
+\end{document}
